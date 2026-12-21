@@ -3,6 +3,9 @@ import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
+// Node's `process` is available when Vite loads this file; declared here so tsc needs no @types/node.
+declare const process: { env: Record<string, string | undefined> }
+
 const backend = process.env.VITE_BACKEND_URL ?? 'http://localhost:8000'
 
 export default defineConfig({
