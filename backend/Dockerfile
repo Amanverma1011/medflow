@@ -4,8 +4,8 @@ FROM python:3.12-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1
 WORKDIR /app/backend
 
-COPY backend/requirements.txt .
-RUN pip install -r requirements.txt
+COPY backend/requirements.lock .
+RUN pip install --require-hashes -r requirements.lock
 
 COPY backend/ /app/backend/
 COPY scripts/ /app/scripts/
@@ -19,4 +19,4 @@ USER medflow
 
 EXPOSE 8000
 # Migrate, then serve. The demo hospital is seeded on first start when AUTO_SEED=true.
-CMD ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips='*'"]
+CMD ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --no-proxy-headers"]

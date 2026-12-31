@@ -10,11 +10,14 @@ COPY frontend/ ./
 RUN npm run build
 
 FROM python:3.12-slim
-ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 STATIC_DIR=/app/web
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 STATIC_DIR=/app/web \
+    APP_ENV=production CLIENT_IP_HEADER=CF-Connecting-IP
+# render sits behind cloudflare, which overwrites CF-Connecting-IP on every request. on another platform a
+# visitor could send this header, so change CLIENT_IP_HEADER or set TRUSTED_PROXY_HOPS there.
 WORKDIR /app/backend
 
-COPY backend/requirements.txt .
-RUN pip install -r requirements.txt
+COPY backend/requirements.lock .
+RUN pip install --require-hashes -r requirements.lock
 
 COPY backend/ /app/backend/
 COPY scripts/ /app/scripts/
@@ -27,4 +30,4 @@ RUN useradd --create-home --uid 10001 medflow \
 USER medflow
 
 EXPOSE 8000
-CMD ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --proxy-headers --forwarded-allow-ips='*'"]
+CMD ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --no-proxy-headers"]
