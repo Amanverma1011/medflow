@@ -74,8 +74,15 @@ describe('login form', () => {
     expect(calls.find((c) => c.key === 'POST /api/auth/login')?.body).toEqual({ email: 'nurse@demo.medflow.ai', password: 'demo-password-1' })
   })
 
+  it('offers no new accounts when registration is off', async () => {
+    mockApi({ ...sessionRoutes(null), 'GET /api/demo': { enabled: true, password: 'demo-password-1', registration: false } })
+    renderApp(<AppRoutes />, '/login')
+    await screen.findByText('Explore with a demo account')
+    expect(screen.queryByRole('button', { name: 'Create an account' })).not.toBeInTheDocument()
+  })
+
   it('offers no demo accounts when the server is not a demo', async () => {
-    const calls = mockApi({ ...sessionRoutes(null), 'GET /api/demo': { enabled: false, password: null } })
+    const calls = mockApi({ ...sessionRoutes(null), 'GET /api/demo': { enabled: false, password: null, registration: true } })
     renderApp(<AppRoutes />, '/login')
     await waitFor(() => expect(calls.some((c) => c.key === 'GET /api/demo')).toBe(true))
     expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument()

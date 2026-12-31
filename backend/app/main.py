@@ -29,6 +29,7 @@ async def lifespan(_: FastAPI):
     hub.bind_loop(asyncio.get_running_loop())
     with SessionLocal() as db:
         await bootstrap.seed_if_empty(db)
+        await bootstrap.refresh_public_demo(db)
     yield
 
 

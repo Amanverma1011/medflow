@@ -68,6 +68,8 @@ def login(body: LoginRequest, request: Request, response: Response, db: Session 
 @router.post("/register", status_code=201, dependencies=[Depends(rate_limit("register", 5, 300))])
 def register(body: RegisterRequest, request: Request, response: Response, db: Session = Depends(get_db)):
     """Self-registration always creates a patient account; staff accounts are created by a super admin."""
+    if settings.public_demo:
+        raise AppError(403, "New accounts are switched off in the public demo, so nobody leaves personal details here.")
     email = body.email.lower()
     if db.scalar(select(User.id).where(User.email == email)):
         raise AppError(409, "An account with this email already exists.")

@@ -26,7 +26,7 @@ export default function Login() {
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [banner, setBanner] = useState('')
   const [pending, setPending] = useState<string | null>(null)
-  const demo = useQuery({ queryKey: ['demo'], queryFn: () => api<{ enabled: boolean; password: string | null }>('/demo') })
+  const demo = useQuery({ queryKey: ['demo'], queryFn: () => api<{ enabled: boolean; password: string | null; registration: boolean }>('/demo') })
   const demoPassword = demo.data?.enabled ? demo.data.password : null
 
   if (!loading && user) return <Navigate to={user.home} replace />
@@ -86,12 +86,12 @@ export default function Login() {
               value={form.password} onChange={set('password')} error={errors.password} maxLength={72} />
             <Button type="submit" variant="primary" className="w-full" loading={pending === 'form'}>{mode === 'login' ? 'Sign in' : 'Create account'}</Button>
           </form>
-          <p className="mt-4 text-center text-sm text-muted">
+          {demo.data?.registration !== false && <p className="mt-4 text-center text-sm text-muted">
             {mode === 'login' ? 'New patient? ' : 'Already registered? '}
             <button onClick={() => { setMode(mode === 'login' ? 'register' : 'login'); setErrors({}); setBanner('') }} className="font-medium text-brand hover:underline">
               {mode === 'login' ? 'Create an account' : 'Sign in'}
             </button>
-          </p>
+          </p>}
         </main>
         <p className="flex items-start gap-2 text-xs text-subtle">
           <ShieldCheck className="mt-px size-3.5 shrink-0" aria-hidden />

@@ -11,7 +11,7 @@
 - **Deactivating a user** revokes their refresh tokens immediately.
 - Outside `development` and `test` the app refuses to start with a weak or missing `JWT_SECRET`, the published analytics password, insecure cookies, or demo accounts without `PUBLIC_DEMO=true`. In development a missing `JWT_SECRET` is replaced by a random one, so the published placeholder never signs a token.
 - **Visitor addresses** (`core/network.py`) come from the connection. `X-Forwarded-For` is only read from the end, for as many proxies as `TRUSTED_PROXY_HOPS` says, because its beginning is whatever the visitor sent.
-- **Public demo**: everyone can sign in as super admin, so changing user accounts is switched off. Visitors can still change patients, beds and documents. "Load Demo Hospital" resets them.
+- **Public demo**: everyone can sign in as super admin, so changing user accounts and registering are switched off, and the audit log hides addresses and other people's emails. Visitors can still change patients, beds and documents. The first start on a new day loads the demo hospital again.
 
 ## Authorization (RBAC)
 

@@ -128,7 +128,7 @@ All configuration is read from the environment (see [.env.example](.env.example)
 | `RAG_ALPHA`, `RAG_BETA`, `RAG_TOP_K`, `RAG_FINAL_K`, `RAG_MIN_CONFIDENCE` | `0.6`, `0.4`, `20`, `5`, `0.42` | Hybrid weights, candidate counts, refusal threshold. |
 | `AUTO_SEED` | `true` in Compose | Seed the demo hospital when the database is empty. |
 | `DEMO_PASSWORD` | `MedFlow#2026` | Password for all seeded demo accounts. |
-| `PUBLIC_DEMO` | `false` | Needed for `AUTO_SEED` outside development. The login page then offers the shared accounts, and visitors can't change user accounts. |
+| `PUBLIC_DEMO` | `false` | Needed for `AUTO_SEED` outside development. The login page then offers the shared accounts, visitors can't register or change user accounts, and the first start on a new day loads the hospital again. **That deletes everything in the database.** |
 
 ## Database
 
@@ -206,11 +206,11 @@ Password hashing (bcrypt), short-lived JWT access tokens held in memory, rotatin
 ## Testing
 
 ```bash
-# Backend: 126 tests against a real PostgreSQL + pgvector database (name must end in _test)
+# Backend: 129 tests against a real PostgreSQL + pgvector database (name must end in _test)
 cd backend
 TEST_DATABASE_URL=postgresql+psycopg://medflow:medflow@localhost:5433/medflow_test pytest   # pip install -r requirements-dev.txt
 
-# Frontend: 29 tests (components, routing and access, login, chat UI)
+# Frontend: 30 tests (components, routing and access, login, chat UI)
 cd frontend
 npm test && npm run typecheck
 ```

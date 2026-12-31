@@ -2,14 +2,18 @@
 
 Created On 31 December 2026
 """
+import asyncio
+from datetime import timedelta
+
 import jwt
 import pytest
 from starlette.requests import Request
 
-from app.core import ratelimit
+from app.core import clock, ratelimit
 from app.core.config import Settings, get_settings, settings
 from app.core.network import client_ip
 from app.security.auth import ALGORITHM
+from app.services import bootstrap
 
 DEMO = "demo.medflow.ai"
 STRONG = "k" * 48
@@ -143,4 +147,44 @@ def test_the_hospital_cannot_be_wiped_by_the_demo_button_in_production(client, a
 def test_demo_logins_are_only_announced_by_a_demo(client, monkeypatch):
     assert client.get("/api/demo").json()["enabled"] is True
     monkeypatch.setattr(settings, "app_env", "production")
-    assert client.get("/api/demo").json() == {"enabled": False, "password": None}
+    assert client.get("/api/demo").json() == {"enabled": False, "password": None, "registration": True}
+
+
+def test_a_public_demo_does_not_show_who_visited(client, auth, monkeypatch):
+    attempt(client, "real.person@example.org", "198.51.100.7")
+    path = "/api/audit-logs?size=100"
+    before = client.get(path, headers=auth("superadmin")).json()["items"]
+    assert "real.person@example.org" in {e["user"] for e in before} and "hidden" not in {e["ip"] for e in before}
+    monkeypatch.setattr(settings, "public_demo", True)
+    after = client.get(path, headers=auth("superadmin"))
+    assert "real.person" not in after.text and {e["ip"] for e in after.json()["items"]} == {"hidden"}
+    assert client.get(f"{path}&q=real.person", headers=auth("superadmin")).json()["total"] == 0
+
+
+def test_a_public_demo_collects_no_personal_details(client, monkeypatch):
+    monkeypatch.setattr(settings, "public_demo", True)
+    r = client.post("/api/auth/register", json={
+        "email": "visitor@example.org", "password": "Sup3rSecret", "full_name": "A Visitor",
+        "date_of_birth": "1990-04-02", "gender": "Female"})
+    assert r.status_code == 403
+    assert client.get("/api/demo").json()["registration"] is False
+
+
+def test_an_old_public_demo_is_loaded_again_once(db, monkeypatch):
+    loads = []
+
+    async def load(_):
+        loads.append(1)
+
+    monkeypatch.setattr(bootstrap, "load_demo", load)
+    monkeypatch.setattr(settings, "auto_seed", True)
+    tomorrow = clock.now() + timedelta(days=1)
+    monkeypatch.setattr(bootstrap, "now", lambda: tomorrow)
+    asyncio.run(bootstrap.refresh_public_demo(db))
+    assert loads == []  # never without PUBLIC_DEMO
+    monkeypatch.setattr(settings, "public_demo", True)
+    asyncio.run(bootstrap.refresh_public_demo(db))
+    assert loads == [1]
+    monkeypatch.setattr(bootstrap, "now", clock.now)
+    asyncio.run(bootstrap.refresh_public_demo(db))
+    assert loads == [1]

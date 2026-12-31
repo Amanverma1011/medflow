@@ -21,6 +21,7 @@ from app.security.rbac import PERMISSIONS, ROLES
 from app.services.feedback_ai import classify
 
 DEMO_DOMAIN = "demo.medflow.ai"
+ACCOUNT_AGE = timedelta(days=400)  # demo accounts are this much older than the load itself
 
 # name, token code, floor, location, open, close, description, doctors, avg consult, base wait, specialties
 DEPARTMENTS = [
@@ -187,7 +188,7 @@ def run(db: Session, scale: float = 1.0, days_back: int = 45, days_forward: int 
 
     def user(email: str, name: str, role: str) -> User:
         u = User(email=f"{email}@{DEMO_DOMAIN}", full_name=name, password_hash=password_hash, roles=[roles[role]],
-                 created_at=now - timedelta(days=400))
+                 created_at=now - ACCOUNT_AGE)
         db.add(u)
         return u
 
