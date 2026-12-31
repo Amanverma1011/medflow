@@ -66,6 +66,22 @@ describe('login form', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Incorrect email or password.')
   })
 
+  it('signs in with the demo password the server gives', async () => {
+    const calls = mockApi({ ...sessionRoutes(null), 'POST /api/auth/login': fail(401, 'Incorrect email or password.') })
+    renderApp(<AppRoutes />, '/login')
+    await userEvent.click(await screen.findByRole('button', { name: /Nurse/ }))
+    await screen.findByRole('alert')
+    expect(calls.find((c) => c.key === 'POST /api/auth/login')?.body).toEqual({ email: 'nurse@demo.medflow.ai', password: 'demo-password-1' })
+  })
+
+  it('offers no demo accounts when the server is not a demo', async () => {
+    const calls = mockApi({ ...sessionRoutes(null), 'GET /api/demo': { enabled: false, password: null } })
+    renderApp(<AppRoutes />, '/login')
+    await waitFor(() => expect(calls.some((c) => c.key === 'GET /api/demo')).toBe(true))
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
+    expect(screen.queryByText('Explore with a demo account')).not.toBeInTheDocument()
+  })
+
   it('signs in and lands on the role home', async () => {
     const admin = { ...makeUser('administrator', ['analytics:read']), home: '/admin/doctors' }
     mockApi({

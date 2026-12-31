@@ -1,13 +1,13 @@
+import { useQuery } from '@tanstack/react-query'
 import { ShieldCheck } from 'lucide-react'
 import { type FormEvent, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router'
 import { Button, Card, Input, Select } from '@/components/ui'
 import { useAuth } from '@/hooks/useAuth'
 import { Logo, ThemeToggle } from '@/layouts/Layouts'
-import { ApiError } from '@/lib/api'
+import { api, ApiError } from '@/lib/api'
 
-/** Documented demo credentials (see README). These accounts only exist in the synthetic demo hospital. */
-const DEMO_PASSWORD = 'MedFlow#2026'
+/** These accounts only exist in the synthetic demo hospital. The server says if it is one, and the password. */
 const DEMO_ACCOUNTS = [
   { role: 'Administrator', email: 'admin@demo.medflow.ai', note: 'Command center, analytics, AI insights' },
   { role: 'Doctor', email: 'doctor@demo.medflow.ai', note: 'Dr. Priya Sharma, live clinic queue' },
@@ -26,6 +26,8 @@ export default function Login() {
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [banner, setBanner] = useState('')
   const [pending, setPending] = useState<string | null>(null)
+  const demo = useQuery({ queryKey: ['demo'], queryFn: () => api<{ enabled: boolean; password: string | null }>('/demo') })
+  const demoPassword = demo.data?.enabled ? demo.data.password : null
 
   if (!loading && user) return <Navigate to={user.home} replace />
   const set = (key: keyof typeof form) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [key]: e.target.value }))
@@ -59,7 +61,7 @@ export default function Login() {
   }
 
   return (
-    <div className="grid min-h-dvh lg:grid-cols-[1fr_1.05fr]">
+    <div className={`grid min-h-dvh ${demoPassword ? 'lg:grid-cols-[1fr_1.05fr]' : ''}`}>
       <div className="flex flex-col px-5 py-6 sm:px-10">
         <div className="flex items-center justify-between">
           <Link to="/" aria-label="MedFlow AI home"><Logo className="text-lg" /></Link>
@@ -97,17 +99,17 @@ export default function Login() {
         </p>
       </div>
 
-      <aside className="border-t bg-surface px-5 py-8 sm:px-10 lg:border-t-0 lg:border-l lg:py-16" aria-label="Demo accounts">
+      {demoPassword && <aside className="border-t bg-surface px-5 py-8 sm:px-10 lg:border-t-0 lg:border-l lg:py-16" aria-label="Demo accounts">
         <div className="mx-auto max-w-md">
           <p className="text-xs font-medium tracking-wide text-brand uppercase">Demo hospital</p>
           <h2 className="mt-1.5 text-lg font-semibold">Explore with a demo account</h2>
           <p className="mt-1 text-sm text-muted">
-            Every role sees a different product. All accounts use the password <code className="rounded bg-surface-2 px-1.5 py-0.5 text-[13px]">{DEMO_PASSWORD}</code>. All data is synthetic.
+            Every role sees a different product. All accounts use the password <code className="rounded bg-surface-2 px-1.5 py-0.5 text-[13px]">{demoPassword}</code>. All data is synthetic.
           </p>
           <div className="mt-5 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
             {DEMO_ACCOUNTS.map((a) => (
               <Card key={a.email} className="p-0">
-                <button disabled={!!pending} onClick={() => finish(() => login(a.email, DEMO_PASSWORD), a.email)}
+                <button disabled={!!pending} onClick={() => finish(() => login(a.email, demoPassword), a.email)}
                   className="w-full rounded-xl p-3.5 text-left hover:bg-surface-2 disabled:opacity-60">
                   <span className="flex items-center justify-between text-sm font-semibold">{a.role}
                     <span className="text-xs font-medium text-brand">{pending === a.email ? 'Signing in…' : 'Sign in →'}</span></span>
@@ -118,7 +120,7 @@ export default function Login() {
             ))}
           </div>
         </div>
-      </aside>
+      </aside>}
     </div>
   )
 }

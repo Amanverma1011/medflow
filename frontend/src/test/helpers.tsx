@@ -42,6 +42,7 @@ export function sessionRoutes(user: User | null): Record<string, Handler> {
   return {
     'POST /api/auth/refresh': user ? { access_token: 'test-token', user } : fail(401, 'Please sign in to continue.'),
     'GET /api/clock': { now: '2026-10-07T10:00:00', timezone: 'UTC', hospital: 'MedFlow General Hospital' },
+    'GET /api/demo': { enabled: true, password: 'demo-password-1' },
     'GET /api/notifications': { unread: 0, items: [] },
   }
 }
