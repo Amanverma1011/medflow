@@ -1,10 +1,10 @@
 # MedFlow AI
 
-**AI-powered hospital operations, patient experience, and medical intelligence, unified in one platform.**
+A demo of a hospital system. Patients book appointments and watch their place in the queue. Staff run clinics, beds and reports, and administrators can ask questions about the data in plain English. A medical assistant answers patient questions from the hospital's own documents and shows its sources.
 
-MedFlow AI is a full-stack demo product: a hospital command center, role-specific workspaces for six kinds of user, a live digital queue, bed management, analytics, an explainable insight engine, a natural-language Operations Copilot, and a Medical Assistant built on real Retrieval-Augmented Generation with citations and a medical safety layer.
+**[Live demo](https://medflow-ai-jk5r.onrender.com/)** with one-click logins for six roles. The first visit can take a minute, because the free server sleeps when nobody uses it.
 
-> **Synthetic data only.** Every patient, doctor, record and document is fictional. This prototype demonstrates privacy-conscious architecture and is **not certified for production clinical use**. It makes no claim of HIPAA or GDPR compliance.
+> Every patient, doctor, record and document is fictional. MedFlow is not certified for clinical use and makes no claim of HIPAA or GDPR compliance.
 
 ## Contents
 
@@ -14,22 +14,22 @@ MedFlow AI is a full-stack demo product: a hospital command center, role-specifi
 
 | Area | What works |
 |---|---|
-| **Command center** | Live status strip, patient flow, department load, bed map, AI alerts, queue status, satisfaction. Every number is computed from the database. |
-| **Roles & RBAC** | Patient, doctor, nurse, receptionist, administrator, super admin. 24 permissions enforced on every API route; the UI hides what a role cannot use. |
-| **Appointments** | Day / week / month calendar, doctor availability, booking, rescheduling, cancellation, no-show, status history. Double-booking is prevented by a database constraint. |
-| **Digital queue** | Check-in issues a token (`A-047`), live position and an explained wait estimate. Staff can call next, skip, prioritise, complete and transfer. Updates push over WebSocket. |
-| **Doctor workspace** | Today's schedule, waiting patients, current consultation, notes and prescriptions, operational workload summary. |
-| **Beds** | Ward map with five bed states, admit / discharge / turnaround, ward tasks, occupancy analytics. |
-| **Patient experience** | Ratings by dimension, NPS, sentiment, recurring themes. Feedback is auto-classified for sentiment, category, urgency and theme. |
-| **Analytics** | Seven tabs with date, department and doctor filters. Line, area, bar, stacked, donut, scatter and heatmap charts. |
-| **AI insights** | `InsightEngine` detectors (ED inflow surge, ICU capacity, no-show risk, discharge delay, wait outliers, complaint themes, staffing), each with evidence, confidence and a recommendation for human review. |
-| **Predictions** | Patient volume, no-show risk, wait time and bed occupancy, each with confidence and contributing factors. |
-| **Operations Copilot** | Natural language → intent → SQL → validation → read-only execution → explanation, with the query and rows shown. |
-| **Medical Assistant** | Streaming chat, hybrid retrieval, reranking, citations, source viewer, follow-ups, feedback, conversation history, safety classification and emergency escalation. |
-| **Knowledge base** | Upload PDF / DOCX / TXT / Markdown, view chunks, re-index, deactivate, archive, delete. |
-| **RAG debugger** | Per-question trace of every pipeline stage, plus an evaluation runner. |
-| **Reports** | Seven reports with date and department filters, CSV and PDF export. |
-| **Platform** | Global search (Ctrl + K), notifications, audit log, dark mode, responsive layouts, mobile-first patient portal. |
+| Command center | Live status strip, patient flow, department load, bed map, AI alerts, queue status, satisfaction. Every number is computed from the database. |
+| Roles & RBAC | Patient, doctor, nurse, receptionist, administrator, super admin. 24 permissions enforced on every API route; the UI hides what a role cannot use. |
+| Appointments | Day / week / month calendar, doctor availability, booking, rescheduling, cancellation, no-show, status history. Double-booking is prevented by a database constraint. |
+| Digital queue | Check-in issues a token (`A-047`), live position and an explained wait estimate. Staff can call next, skip, prioritise, complete and transfer. Updates push over WebSocket. |
+| Doctor workspace | Today's schedule, waiting patients, current consultation, notes and prescriptions, operational workload summary. |
+| Beds | Ward map with five bed states, admit / discharge / turnaround, ward tasks, occupancy analytics. |
+| Patient experience | Ratings by dimension, NPS, sentiment, recurring themes. Feedback is auto-classified for sentiment, category, urgency and theme. |
+| Analytics | Seven tabs with date, department and doctor filters. Line, area, bar, stacked, donut, scatter and heatmap charts. |
+| AI insights | `InsightEngine` detectors (ED inflow surge, ICU capacity, no-show risk, discharge delay, wait outliers, complaint themes, staffing), each with evidence, confidence and a recommendation for human review. |
+| Predictions | Patient volume, no-show risk, wait time and bed occupancy, each with confidence and contributing factors. |
+| Operations Copilot | Natural language → intent → SQL → validation → read-only execution → explanation, with the query and rows shown. |
+| Medical Assistant | Streaming chat, hybrid retrieval, reranking, citations, source viewer, follow-ups, feedback, conversation history, safety classification and emergency escalation. |
+| Knowledge base | Upload PDF / DOCX / TXT / Markdown, view chunks, re-index, deactivate, archive, delete. |
+| RAG debugger | Per-question trace of every pipeline stage, plus an evaluation runner. |
+| Reports | Seven reports with date and department filters, CSV and PDF export. |
+| Platform | Global search (Ctrl + K), notifications, audit log, dark mode, responsive layouts, mobile-first patient portal. |
 
 ## Architecture
 
@@ -113,10 +113,13 @@ All configuration is read from the environment (see [.env.example](.env.example)
 | Variable | Default | Notes |
 |---|---|---|
 | `DATABASE_URL` | `postgresql+psycopg://medflow:medflow@localhost:5433/medflow` | Compose overrides the host to `postgres`. |
-| `ANALYTICS_DB_PASSWORD` | `medflow_ro` | Password of the SELECT-only copilot role created by migration `0002`. |
-| `JWT_SECRET` | *(insecure placeholder)* | **Set this.** The app refuses to start in `APP_ENV=production` with the placeholder. |
+| `ANALYTICS_DB_PASSWORD` | `medflow_ro` | Password of the SELECT-only copilot role created by migration `0002`. The default is refused outside development. |
+| `APP_ENV` | `development` | Anything except `development` and `test` refuses to start with unsafe settings and lists them. |
+| `JWT_SECRET` | blank | At least 32 random characters outside development. Blank in development means a random one, so a restart signs everyone out. |
 | `ACCESS_TOKEN_MINUTES` / `REFRESH_TOKEN_DAYS` | `30` / `7` | |
-| `COOKIE_SECURE` | `false` | Set `true` behind HTTPS. |
+| `COOKIE_SECURE` | `false` | Must be `true` outside development, which needs HTTPS. |
+| `TRUSTED_PROXY_HOPS` | `0`, `1` in Compose | How many of your own proxies append to `X-Forwarded-For`. Rate limits and the audit log use the address the outermost one saw. |
+| `CLIENT_IP_HEADER` | blank | Use this header instead. Only for a header your platform overwrites, such as `CF-Connecting-IP` behind Cloudflare. |
 | `CORS_ORIGINS` | dev origins | Comma-separated. |
 | `HOSPITAL_TZ` | `UTC` | IANA timezone of the hospital. |
 | `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` | blank | Any OpenAI-compatible chat API. Blank = demo mode. |
@@ -125,6 +128,7 @@ All configuration is read from the environment (see [.env.example](.env.example)
 | `RAG_ALPHA`, `RAG_BETA`, `RAG_TOP_K`, `RAG_FINAL_K`, `RAG_MIN_CONFIDENCE` | `0.6`, `0.4`, `20`, `5`, `0.42` | Hybrid weights, candidate counts, refusal threshold. |
 | `AUTO_SEED` | `true` in Compose | Seed the demo hospital when the database is empty. |
 | `DEMO_PASSWORD` | `MedFlow#2026` | Password for all seeded demo accounts. |
+| `PUBLIC_DEMO` | `false` | Needed for `AUTO_SEED` outside development. The login page then offers the shared accounts, and visitors can't change user accounts. |
 
 ## Database
 
@@ -202,11 +206,11 @@ Password hashing (bcrypt), short-lived JWT access tokens held in memory, rotatin
 ## Testing
 
 ```bash
-# Backend: 105 tests against a real PostgreSQL + pgvector database (name must end in _test)
+# Backend: 126 tests against a real PostgreSQL + pgvector database (name must end in _test)
 cd backend
-TEST_DATABASE_URL=postgresql+psycopg://medflow:medflow@localhost:5433/medflow_test pytest
+TEST_DATABASE_URL=postgresql+psycopg://medflow:medflow@localhost:5433/medflow_test pytest   # pip install -r requirements-dev.txt
 
-# Frontend: 27 tests (components, routing and access, login, chat UI)
+# Frontend: 29 tests (components, routing and access, login, chat UI)
 cd frontend
 npm test && npm run typecheck
 ```

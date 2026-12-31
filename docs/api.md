@@ -159,6 +159,7 @@ All accept `days` (1 to 90), `department_id`, `doctor_id` unless noted. Each cha
 | GET | `/roles` | `users:manage` | Roles with permissions and user counts |
 | GET | `/audit-logs` | `audit:read` | `action` (prefix), `result`, `q` |
 | GET | `/settings/system` | `settings:read` | Runtime configuration, with secrets redacted |
+| GET | `/demo` | none | Whether this server is a demo, and the shared password |
 | POST | `/demo/load` | `demo:load` | Wipe and reload the demo hospital |
 | GET | `/health`, `/clock` | public | Liveness; hospital-local time |
 

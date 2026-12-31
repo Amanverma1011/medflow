@@ -7,9 +7,11 @@
 - **Passwords** are hashed with bcrypt (`security/auth.py`). Inputs are capped at 72 bytes, bcrypt's limit, and new passwords need 8+ characters with a letter and a number.
 - **Access tokens** are short-lived JWTs (HS256, 30 minutes) sent as a bearer header and held **only in memory** in the browser.
 - **Refresh tokens** live in an `httpOnly`, `SameSite=Lax` cookie scoped to `/api/auth` (`Secure` when `COOKIE_SECURE=true`). They are single-use: each refresh rotates the token, and **replaying a used token revokes the whole session family**.
-- **Login** is rate-limited (10/minute per IP), returns one identical message for a wrong password and an unknown email, and verifies against a dummy hash when the email is unknown so timing does not reveal which accounts exist.
+- **Login** is limited to 10 attempts a minute per address and 20 wrong passwords in 5 minutes per account, whatever address they come from. Someone can use the second limit to block an account for a few minutes. It returns one identical message for a wrong password and an unknown email, and verifies against a dummy hash when the email is unknown so timing does not reveal which accounts exist.
 - **Deactivating a user** revokes their refresh tokens immediately.
-- The app refuses to start with the placeholder `JWT_SECRET` when `APP_ENV=production`.
+- Outside `development` and `test` the app refuses to start with a weak or missing `JWT_SECRET`, the published analytics password, insecure cookies, or demo accounts without `PUBLIC_DEMO=true`. In development a missing `JWT_SECRET` is replaced by a random one, so the published placeholder never signs a token.
+- **Visitor addresses** (`core/network.py`) come from the connection. `X-Forwarded-For` is only read from the end, for as many proxies as `TRUSTED_PROXY_HOPS` says, because its beginning is whatever the visitor sent.
+- **Public demo**: everyone can sign in as super admin, so changing user accounts is switched off. Visitors can still change patients, beds and documents. "Load Demo Hospital" resets them.
 
 ## Authorization (RBAC)
 
@@ -91,4 +93,4 @@ All secrets come from environment variables. `.env` is git-ignored; `.env.exampl
 
 ## Known gaps
 
-No multi-factor authentication or SSO; no account lockout beyond rate limiting; rate limits are per process; no field-level encryption; the safety classifier is rule-based and will miss unusual phrasings.
+No multi-factor authentication or SSO; rate limits are per process; no field-level encryption; the safety classifier is rule-based and will miss unusual phrasings.
