@@ -1,0 +1,70 @@
+# Created On 31 December 2026
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      db:
+        image: pgvector/pgvector:pg16
+        env: { POSTGRES_USER: medflow, POSTGRES_PASSWORD: medflow }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U medflow" --health-interval 2s --health-retries 20
+    defaults: { run: { working-directory: backend } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -r requirements-dev.txt
+      - run: pytest -q
+        env:
+          TEST_DATABASE_URL: postgresql+psycopg://medflow:medflow@localhost:5432/medflow_test
+      # pillow only comes in with the pdf export, and the reported bug is in ImageMath, which nothing here uses.
+      # there is no fixed version yet. remove this exception when there is one.
+      - run: pip-audit --require-hashes --disable-pip -r requirements.lock --ignore-vuln CVE-2026-137940
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: frontend } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: npm audit
+
+  images:
+    runs-on: ubuntu-latest
+    needs: [backend, frontend]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compose starts and the demo login works
+        run: |
+          docker compose up --build --detach
+          curl -fsS --retry 60 --retry-delay 2 --retry-all-errors http://localhost:8080/api/health || { docker compose logs --tail 80; exit 1; }
+          curl -fsS http://localhost:8080/api/auth/login -H 'Content-Type: application/json' \
+            -d '{"email":"nurse@demo.medflow.ai","password":"MedFlow#2026"}' | grep -q access_token
+      - name: A changed X-Forwarded-For does not reset the login limit
+        run: |
+          for i in $(seq 12); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/api/auth/login -H "X-Forwarded-For: 198.51.100.$i" \
+              -H 'Content-Type: application/json' -d '{"email":"nobody@example.org","password":"wrong"}')
+          done
+          test "$code" = 429
+      - name: The public image refuses unsafe settings and starts as a demo
+        run: |
+          docker build -t medflow -f Dockerfile.render .
+          if docker run --rm medflow python -c "import app.main"; then echo "it started"; exit 1; fi
+          docker run --detach --name web --network medflow-ai_default --publish 9000:9000 -e PORT=9000 \
+            -e DATABASE_URL=postgresql+psycopg://medflow:medflow@postgres:5432/medflow -e ANALYTICS_DB_PASSWORD=medflow_ro_ci \
+            -e JWT_SECRET=$(openssl rand -hex 32) -e COOKIE_SECURE=true -e AUTO_SEED=true -e PUBLIC_DEMO=true medflow
+          curl -fsS --retry 30 --retry-delay 2 --retry-all-errors http://localhost:9000/api/health || { docker logs web; exit 1; }
+          curl -fsS http://localhost:9000/login | grep -q '<div id="root"'
