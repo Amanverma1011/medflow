@@ -16,6 +16,7 @@ from app.schemas.requests import UserCreate, UserUpdate
 from app.security import audit
 from app.security.auth import current_user, doctor_of, hash_password, patient_of, require, revoke_all
 from app.services import bootstrap
+from app.services.seed import DEMO_DOMAIN
 
 router = APIRouter(tags=["admin"])
 
@@ -108,13 +109,20 @@ def audit_logs(action: str | None = Query(None, max_length=64), result: str | No
         stmt = stmt.where(AuditLog.action.startswith(action))
     if result:
         stmt = stmt.where(AuditLog.result == result)
-    if pattern := like(q):
+    if settings.public_demo and (pattern := like(q)):
+        # a search by address would show who has been here.
+        stmt = stmt.where(AuditLog.action.ilike(pattern))
+    elif pattern := like(q):
         stmt = stmt.where(AuditLog.user_email.ilike(pattern) | AuditLog.action.ilike(pattern))
     total = db.scalar(select(func.count()).select_from(stmt.subquery()))
     logs = db.scalars(stmt.order_by(AuditLog.id.desc()).limit(page.size).offset(page.offset)).all()
-    return page.wrap([{"id": a.id, "user": a.user_email or "anonymous", "action": a.action,
+    def email(value: str) -> str:
+        # in a public demo every visitor can read this page, so it must not show who the others are.
+        return value if not settings.public_demo or value.endswith(f"@{DEMO_DOMAIN}") else "hidden"
+
+    return page.wrap([{"id": a.id, "user": email(a.user_email) if a.user_email else "anonymous", "action": a.action,
                        "resource_type": a.resource_type, "resource_id": a.resource_id, "result": a.result,
-                       "ip": a.ip, "device": a.user_agent, "detail": a.detail, "created_at": a.created_at}
+                       "ip": "hidden" if settings.public_demo else a.ip, "device": a.user_agent, "detail": a.detail, "created_at": a.created_at}
                       for a in logs], total)
 
 
@@ -211,7 +219,8 @@ def system_settings(_: User = Depends(require("settings:read")), db: Session = D
 def demo():
     """The login page offers the shared accounts only when this server is a demo."""
     enabled = settings.demo_enabled
-    return {"enabled": enabled, "password": settings.demo_password if enabled else None}
+    return {"enabled": enabled, "password": settings.demo_password if enabled else None,
+            "registration": not settings.public_demo}
 
 
 @router.post("/demo/load", dependencies=[Depends(rate_limit("demo", 3, 300))])
