@@ -1,0 +1,3 @@
+-r requirements.lock
+pytest>=9.0.3,<10
+pip-audit
