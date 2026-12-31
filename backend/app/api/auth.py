@@ -6,7 +6,7 @@ from app.core.clock import now
 from app.core.config import settings
 from app.core.db import get_db
 from app.core.errors import AppError
-from app.core.ratelimit import rate_limit
+from app.core.ratelimit import check, rate_limit, record
 from app.models import Patient, PatientProfile, Role, User
 from app.schemas.requests import LoginRequest, ProfileUpdate, RegisterRequest
 from app.security import audit
@@ -18,6 +18,8 @@ from app.security.rbac import STAFF_ROLES
 router = APIRouter(prefix="/auth", tags=["auth"])
 # Verified against when the email is unknown, so response time does not reveal which accounts exist.
 _DUMMY_HASH = hash_password("timing-equaliser")
+# wrong passwords per account, whatever address they come from.
+FAILURES, FAILURE_WINDOW = 20, 300
 
 
 def _home(roles: list[str]) -> str:
@@ -47,9 +49,12 @@ def _session(db: Session, response: Response, user: User) -> dict:
 
 @router.post("/login", dependencies=[Depends(rate_limit("login", 10, 60))])
 def login(body: LoginRequest, request: Request, response: Response, db: Session = Depends(get_db)):
+    account = f"login-failures:{body.email.lower()}"
+    check(account, FAILURES, FAILURE_WINDOW)
     user = db.scalar(select(User).where(User.email == body.email.lower()))
     valid = verify_password(body.password, user.password_hash if user else _DUMMY_HASH)
     if not user or not valid or not user.is_active:
+        record(account, FAILURE_WINDOW)
         audit.record(db, request, None, "auth.login", "user", result="failure", email=body.email.lower())
         db.commit()
         raise AppError(401, "Incorrect email or password.")

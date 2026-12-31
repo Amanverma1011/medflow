@@ -1,6 +1,7 @@
 from fastapi import Request
 from sqlalchemy.orm import Session
 
+from app.core.network import client_ip
 from app.models import AuditLog, User
 
 
@@ -18,6 +19,6 @@ def record(db: Session, request: Request | None, user: User | None, action: str,
         action=action, resource_type=resource_type,
         resource_id="" if resource_id is None else str(resource_id),
         result=result, detail=detail[:255],
-        ip=(request.client.host if request and request.client else ""),
+        ip=(client_ip(request) if request else ""),
         user_agent=(request.headers.get("user-agent", "")[:200] if request else ""),
     ))
