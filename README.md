@@ -83,7 +83,7 @@ cp .env.example .env
 
 cd backend
 python -m venv .venv && . .venv/bin/activate     # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
+pip install --require-hashes -r requirements.lock
 alembic upgrade head
 python ../scripts/seed_database.py
 uvicorn app.main:app --reload --port 8000
