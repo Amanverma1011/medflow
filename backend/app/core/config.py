@@ -1,4 +1,6 @@
 """Centralised, environment-driven configuration. Nothing else reads os.environ."""
+import logging
+import secrets
 from functools import lru_cache
 from pathlib import Path
 
@@ -7,6 +9,9 @@ from sqlalchemy.engine import make_url
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 INSECURE_SECRET = "change-me-in-production"
+DEFAULT_ANALYTICS_PASSWORD = "medflow_ro"
+LOCAL_ENVIRONMENTS = {"development", "test"}
+log = logging.getLogger("medflow.config")
 
 
 class Settings(BaseSettings):
@@ -20,12 +25,16 @@ class Settings(BaseSettings):
     # Read-only role used by the Operations Copilot. Derived from database_url when blank.
     analytics_database_url: str = ""
     analytics_db_user: str = "medflow_ro"
-    analytics_db_password: str = "medflow_ro"
+    analytics_db_password: str = DEFAULT_ANALYTICS_PASSWORD
 
     jwt_secret: str = INSECURE_SECRET
     access_token_minutes: int = 30
     refresh_token_days: int = 7
     cookie_secure: bool = False
+    # how to find the address of a visitor, for rate limits and the audit log. without either setting the
+    # address of the connection is used. set the header only if the platform overwrites it on every request.
+    client_ip_header: str = ""
+    trusted_proxy_hops: int = 0  # our own proxies that append to x-forwarded-for
     cors_origins: str = "http://localhost:5174,http://localhost:8080"
 
     # AI providers. Blank API key => deterministic local fallback (clearly labelled demo mode).
@@ -50,6 +59,32 @@ class Settings(BaseSettings):
     max_upload_mb: int = 10
     auto_seed: bool = False
     demo_password: str = "MedFlow#2026"
+    # outside development: this is a demo with synthetic data, and everyone may use the shared accounts.
+    public_demo: bool = False
+
+    @property
+    def local(self) -> bool:
+        return self.app_env in LOCAL_ENVIRONMENTS
+
+    @property
+    def demo_enabled(self) -> bool:
+        return self.local or self.public_demo
+
+    def check(self) -> None:
+        """Refuse unsafe settings everywhere except on a developer's machine."""
+        if self.local:
+            return
+        rules = {
+            "JWT_SECRET needs at least 32 random characters":
+                self.jwt_secret != INSECURE_SECRET and len(self.jwt_secret) >= 32,
+            "ANALYTICS_DB_PASSWORD must not be the published default":
+                bool(self.analytics_database_url) or self.analytics_db_password != DEFAULT_ANALYTICS_PASSWORD,
+            "COOKIE_SECURE must be true": self.cookie_secure,
+            "AUTO_SEED creates accounts with a published password; set PUBLIC_DEMO=true if that is intended":
+                not self.auto_seed or self.public_demo,
+        }
+        if problems := [text for text, ok in rules.items() if not ok]:
+            raise RuntimeError(f"not safe for APP_ENV={self.app_env}:\n- " + "\n- ".join(problems))
 
     @property
     def cors_origin_list(self) -> list[str]:
@@ -74,8 +109,11 @@ class Settings(BaseSettings):
 @lru_cache
 def get_settings() -> Settings:
     s = Settings()
-    if s.app_env == "production" and s.jwt_secret == INSECURE_SECRET:
-        raise RuntimeError("JWT_SECRET must be set in production")
+    s.check()
+    if s.jwt_secret in ("", INSECURE_SECRET):
+        # the placeholder is public, so anyone could sign tokens with it.
+        log.warning("JWT_SECRET is not set: using a random one, so a restart signs everyone out")
+        s.jwt_secret = secrets.token_urlsafe(48)
     return s
 
 
