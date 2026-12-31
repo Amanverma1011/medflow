@@ -46,7 +46,13 @@ def list_users(q: str | None = Query(None, max_length=80), role: str | None = Qu
     return page.wrap([_user(u) for u in users], total)
 
 
-@router.post("/users", status_code=201)
+def _not_in_public_demo() -> None:
+    """Every visitor of a public demo is super admin, so nobody may lock out the others."""
+    if settings.public_demo:
+        raise AppError(403, "User accounts can't be changed in the public demo.")
+
+
+@router.post("/users", status_code=201, dependencies=[Depends(_not_in_public_demo)])
 def create_user(body: UserCreate, request: Request, admin: User = Depends(require("users:manage")),
                 db: Session = Depends(get_db)):
     email = body.email.lower()
@@ -61,7 +67,7 @@ def create_user(body: UserCreate, request: Request, admin: User = Depends(requir
     return _user(user)
 
 
-@router.patch("/users/{user_id}")
+@router.patch("/users/{user_id}", dependencies=[Depends(_not_in_public_demo)])
 def update_user(user_id: int, body: UserUpdate, request: Request, admin: User = Depends(require("users:manage")),
                 db: Session = Depends(get_db)):
     user = db.get(User, user_id)
@@ -201,10 +207,19 @@ def system_settings(_: User = Depends(require("settings:read")), db: Session = D
     }
 
 
+@router.get("/demo")
+def demo():
+    """The login page offers the shared accounts only when this server is a demo."""
+    enabled = settings.demo_enabled
+    return {"enabled": enabled, "password": settings.demo_password if enabled else None}
+
+
 @router.post("/demo/load", dependencies=[Depends(rate_limit("demo", 3, 300))])
 async def load_demo(request: Request, response: Response, admin: User = Depends(require("demo:load")),
                     db: Session = Depends(get_db)):
     """Wipe everything and rebuild the demo hospital. The caller is signed back in afterwards."""
+    if not settings.demo_enabled:
+        raise AppError(403, "Demo data can only be loaded in development or in a public demo.")
     email = admin.email
     counts = await bootstrap.load_demo(db)
     user = db.scalar(select(User).where(User.email == email))

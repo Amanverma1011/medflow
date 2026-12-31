@@ -8,7 +8,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-medflow}
       POSTGRES_DB: medflow
     ports:
-      - "${POSTGRES_PORT:-5433}:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-5433}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -26,7 +26,8 @@ services:
       HOSPITAL_TZ: ${HOSPITAL_TZ:-UTC}
       DATABASE_URL: postgresql+psycopg://medflow:${POSTGRES_PASSWORD:-medflow}@postgres:5432/medflow
       ANALYTICS_DB_PASSWORD: ${ANALYTICS_DB_PASSWORD:-medflow_ro}
-      JWT_SECRET: ${JWT_SECRET:-change-me-in-production}
+      JWT_SECRET: ${JWT_SECRET:-}
+      TRUSTED_PROXY_HOPS: ${TRUSTED_PROXY_HOPS:-1}  # nginx in the frontend container
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080}
       LLM_BASE_URL: ${LLM_BASE_URL:-https://api.openai.com/v1}
@@ -38,11 +39,12 @@ services:
       VECTOR_DIMENSION: ${VECTOR_DIMENSION:-384}
       AUTO_SEED: ${AUTO_SEED:-true}
       DEMO_PASSWORD: ${DEMO_PASSWORD:-MedFlow#2026}
+      PUBLIC_DEMO: ${PUBLIC_DEMO:-false}
     depends_on:
       postgres:
         condition: service_healthy
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     volumes:
       - uploads:/app/data/uploads
 
